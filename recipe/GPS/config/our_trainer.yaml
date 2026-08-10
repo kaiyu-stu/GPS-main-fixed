@@ -1,0 +1,100 @@
+hydra:
+  searchpath:
+    - file://verl/trainer/config
+
+defaults:
+  - ppo_trainer
+  - _self_
+
+data:
+  gen_batch_size: ${data.train_batch_size}
+  save_gen_data: False
+
+
+reward_model:
+  reward_manager: deepscaler
+  overlong_buffer: 
+    enable: False # We try to avoid forgetting to set enable
+    len: 0
+    penalty_factor: 0.0
+    log: False
+
+algorithm:
+  rollout_allocation:
+    mode: uniform  # legacy uniform / fixed-compression modes handled by AgreementRayPPOTrainer
+    min_budget: 2
+    max_budget: 8
+    mapping: linear
+    rounds: 3
+    logical_batch_size: 100
+    seed: 42
+    matched_seed: 314159
+    history_decay: 0.8
+    coverage_threshold: 0.8
+    equivalence_timeout_seconds: 1.0
+    recovery_checkpoint_interval: 10
+    trace_dir: null
+    schedule_path: null
+    controller:
+      embedding_path: ./data/dapo_math_17k/qwen3_4b_base_prompt_embeddings.safetensors
+      hidden_dim: 256
+      dropout: 0.1
+      lr: 1.0e-3
+      weight_decay: 1.0e-4
+      huber_delta: 0.1
+      grad_clip: 1.0
+      holdout_fraction: 0.1
+      seed: ${algorithm.rollout_allocation.seed}
+  filter_groups:
+    enable: False # We try to avoid forgetting to set enable
+    metric: null # acc / score / seq_reward / seq_final_reward / ...
+    max_num_gen_batches: 0 # Non-positive values mean no upper limit
+    filter_min: 0.0
+    filter_max: 1.0
+  batch_std_in_grpo: False
+  pos_length_reward_scale: 0.0
+  neg_length_reward_scale: 0.0
+  pos_confidence_reward_scale: 0.0
+  neg_confidence_reward_scale: 0.0
+  adapt_weight: False
+  adapt_weight_max: 3.0
+  adapt_dapo: False
+  adapt_dapo_effect_ratio: 0.33
+  reward_shaping: False
+  zvr: False
+  zvr_scale: 0.1
+
+trainer:
+  project_name: verl-our
+  # Required by the DAPO-Math launch scripts; the current synchronous step is
+  # completed before stopping, and overshoot is logged.
+  max_train_completion_tokens: null
+
+
+tasksampler:
+  framework: 0 #0: uniform; 1: gdro; 2: cvar; 3: mpts
+  ts_ratio: 1.0
+  gamma_0: 1.0
+  gamma_1: 0.0
+  gamma_2: 0.0
+  if_eval: False
+  gps_proxy_lr: 0.0001
+  gps_kl_weight: 1
+  gps_posterior_sampling: False
+  gps_diversity_type: null # none/local/global/hybrid
+  gps_loss_type: mse
+  gps_prior_history: 1
+  gps_prior_history_decay: 1
+  gps_train_epochs: 20
+  gps_train_epochs_low: 20
+  gps_encoder_transformer: True
+  # ── TNPD (framework=34) ──────────────────────────────────────────────
+  # framework: 34  # uncomment to enable TNPD
+  tnpd_window_size: 3       # sliding window K (context history length)
+  tnpd_gamma_window: 0.7    # time-decay discount for older context
+  tnpd_d_model: 1024        # Transformer hidden dim  ┐ tuned to match
+  tnpd_emb_depth: 4         # MLP depth for (x,y) embedding         │ PPM param
+  tnpd_nhead: 8             # number of attention heads              │ count
+  tnpd_dim_ff: 2048         # Transformer FFN width                  │ (~50M,
+  tnpd_num_layers: 3        # number of Transformer encoder layers   │  1.18x)
+  tnpd_h_dim: 2048          # decoder MLP hidden width               ┘
